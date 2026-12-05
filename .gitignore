@@ -1,0 +1,13 @@
+# OS junk
+.DS_Store
+Thumbs.db
+
+# editor
+.vscode/
+.idea/
+*.swp
+
+# offline image bundles (gerados por docker save; não versionar - são grandes)
+*.tar
+*.tar.gz
+images/

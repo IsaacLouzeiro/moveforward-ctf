@@ -1,0 +1,77 @@
+name: moveforward
+
+networks:
+  dmz:
+    driver: bridge
+  internal:
+    internal: true        # sem rota para a internet
+  restricted:
+    internal: true        # rede mais isolada: so app02 alcanca
+
+services:
+  # ---------------------------------------------------------------
+  # web01 - ponto de entrada. Unica porta exposta ao jogador: 8080.
+  # Enxerga a DMZ (onde o atacante entra) e a rede 'internal'.
+  # ---------------------------------------------------------------
+  web01:
+    build: ./web01
+    platform: linux/amd64
+    container_name: web01
+    hostname: web01
+    ports:
+      - "8080:80"
+    networks:
+      dmz:
+      internal:
+        aliases: [web01.internal]
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------
+  # app02 - pivot. Alcancavel so pela rede 'internal'.
+  # E a UNICA maquina que enxerga a rede 'restricted' (db03).
+  # SSH aberto; credenciais ficam largadas no web01.
+  # ---------------------------------------------------------------
+  app02:
+    build: ./app02
+    platform: linux/amd64
+    container_name: app02
+    hostname: app02
+    networks:
+      internal:
+        aliases: [app02.internal]
+      restricted:
+        aliases: [app02.restricted]
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------
+  # db03 - alvo final. So existe na rede 'restricted'.
+  # Redis roda como root APENAS em 127.0.0.1:6379 (loopback).
+  # Nao e alcancavel nem do atacante nem do web01.
+  # ---------------------------------------------------------------
+  db03:
+    build: ./db03
+    platform: linux/amd64
+    container_name: db03
+    hostname: db03
+    networks:
+      restricted:
+        aliases: [db03.restricted]
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------
+  # attacker - caixa do jogador (Kali-like). So fica na DMZ.
+  # Entre com:  docker compose exec attacker bash
+  # A partir daqui so se enxerga o web01.
+  # ---------------------------------------------------------------
+  attacker:
+    build: ./attacker
+    platform: linux/amd64
+    container_name: attacker
+    hostname: attacker
+    networks:
+      dmz:
+    cap_add:
+      - NET_ADMIN        # permite rotas/tun para ligolo/chisel
+    tty: true
+    stdin_open: true
+    restart: unless-stopped
