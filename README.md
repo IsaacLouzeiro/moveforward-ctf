@@ -1,23 +1,24 @@
-# MoveForward — CTF de Pivoting & Port Forward (local, via Docker)
+# MoveForward — a local Pivoting & Port Forwarding CTF (Docker)
 
-**MoveForward** é um CTF gratuito e 100% local para treinar **pivoting**
-(movimentação lateral entre máquinas comprometidas) e **port forwarding**
-(trazer para você um serviço que só escuta no loopback de outra máquina) —
-os assuntos que mais dão nó na cabeça em labs como o Dante (HackTheBox).
+**MoveForward** is a free, fully local CTF to practice **pivoting** (lateral
+movement across compromised machines) and **port forwarding** (bringing to you a
+service that only listens on another machine's loopback) — the exact topics that
+trip people up in labs like HackTheBox's Dante.
 
-Tudo roda em containers Docker com **redes segmentadas**, então para chegar na
-última máquina você é obrigado a fazer um **double pivot** de verdade.
+Everything runs in Docker containers with **segmented networks**, so reaching the
+last machine forces you to perform a real **double pivot**.
 
-> ⚠️ Lab didático e **intencionalmente vulnerável**. As vulnerabilidades, senhas
-> e misconfigs são propositais. Rode **apenas localmente**, na sua máquina.
+> ⚠️ Educational, **intentionally vulnerable** lab. The vulnerabilities,
+> passwords and misconfigurations are on purpose. Run it **locally only**, on
+> your own machine.
 
 ---
 
-## Topologia
+## Topology
 
 ```
-                 rede: dmz            rede: internal        rede: restricted
-                (tem internet)        (internal: true)      (internal: true)
+                 net: dmz             net: internal         net: restricted
+                (has internet)        (internal: true)      (internal: true)
 
   [attacker] ───────┐
                     ├──► [web01] ─────────┐
@@ -28,59 +29,61 @@ Tudo roda em containers Docker com **redes segmentadas**, então para chegar na
                     └─────────────────────┘                    │   user + root
 ```
 
-Regras de rede (é isso que força o pivoting):
+Network rules (this is what forces the pivoting):
 
-- O **attacker** só enxerga a `dmz` → só alcança o **web01**.
-- **app02** só existe na `internal` → invisível para o attacker (pivote pelo web01).
-  O `sshd` está na **porta 2222**, não na 22 — tem que descobrir varrendo pelo túnel.
-- **db03** só existe na `restricted` → só o **app02** o enxerga (encadeie túneis SSH).
-- No db03 roda um **Redis em `127.0.0.1:6379`, sem senha e como root** → vetor de
-  **RCE via module load** (`system.exec`) para virar root. O fonte do módulo + `gcc`
-  já estão no db03 (`~/redis-rce/`), é só compilar na hora.
+- The **attacker** only sees the `dmz` → can only reach **web01**.
+- **app02** only exists on the `internal` net → invisible to the attacker (pivot
+  through web01). Its `sshd` listens on **port 2222**, not 22 — you have to
+  discover it by scanning through the tunnel.
+- **db03** only exists on the `restricted` net → only **app02** can see it (chain
+  SSH tunnels to reach it).
+- db03 runs a **Redis on `127.0.0.1:6379`, with no auth and as root** → the vector
+  is **RCE via module load** (`system.exec`) to become root. The module source and
+  `gcc` are already on db03 (`~/redis-rce/`); you just compile it on the spot.
 
 ---
 
 ## Flags
 
-Cada máquina tem **duas flags**, uma para cada fase do ataque — padrão
-`user.txt` (foothold, usuário sem privilégio) e `root.txt` (pós-privesc). **6 no total:**
+Each machine has **two flags**, one per attack phase — the `user.txt` (foothold,
+unprivileged user) and `root.txt` (post-privesc) convention. **6 in total:**
 
-| # | Flag                          | Como se pega                                             |
-|---|-------------------------------|----------------------------------------------------------|
-| 1 | web01 `/var/www/user.txt`     | RCE no formulário web (foothold como `www-data`)         |
-| 2 | web01 `/root/root.txt`        | privesc via `sudo find` (GTFOBins)                       |
-| 3 | app02 `/home/deploy/user.txt` | SSH :2222 com creds reusadas (movimentação lateral)      |
-| 4 | app02 `/root/root.txt`        | privesc via SUID `bash` (GTFOBins)                       |
-| 5 | db03 `/home/dbadmin/user.txt` | SSH com creds vazadas no `/root` do app02 (foothold)     |
-| 6 | db03 `/root/root.txt`         | RCE a root via Redis module load no loopback (final)     |
-
----
-
-## Pré-requisitos
-
-- **Docker** + **Docker Compose v2** (o mais fácil é o **Docker Desktop**).
-- Arquitetura: as imagens são fixadas em **linux/amd64** (rodam em Apple Silicon
-  via emulação, sem precisar mexer em nada).
-
-### Roda offline?
-
-Sim — com uma ressalva honesta:
-
-- As dependências "problemáticas" (o binário **chisel** e o header
-  **`redismodule.h`**) já vêm **vendorizadas no repositório**, então o build
-  **não** baixa nada do GitHub.
-- O **primeiro `docker compose build`** ainda precisa de internet para puxar as
-  **imagens base** (`php:8.2-apache`, `debian:12-slim`) e os pacotes `apt`.
-- Depois de buildado, **subir e jogar o CTF é 100% offline**.
-- Para distribuir/rodar **sem internet nenhuma**, builde uma vez e exporte as
-  imagens com `docker save` (veja [OFFLINE.md](OFFLINE.md)).
+| # | Flag                          | How you get it                                          |
+|---|-------------------------------|---------------------------------------------------------|
+| 1 | web01 `/var/www/user.txt`     | RCE in the web form (foothold as `www-data`)            |
+| 2 | web01 `/root/root.txt`        | privesc via `sudo find` (GTFOBins)                      |
+| 3 | app02 `/home/deploy/user.txt` | SSH :2222 with reused creds (lateral movement)          |
+| 4 | app02 `/root/root.txt`        | privesc via SUID `bash` (GTFOBins)                      |
+| 5 | db03 `/home/dbadmin/user.txt` | SSH with creds leaked in app02's `/root` (foothold)     |
+| 6 | db03 `/root/root.txt`         | RCE as root via Redis module load on loopback (final)   |
 
 ---
 
-## Como subir
+## Requirements
 
-1. Abra o **Docker Desktop** e espere iniciar.
-2. Na raiz do projeto (`moveforward-ctf/`):
+- **Docker** + **Docker Compose v2** (easiest is **Docker Desktop**).
+- Architecture: the images are pinned to **linux/amd64** (they run on Apple
+  Silicon via emulation, nothing to change).
+
+### Does it run offline?
+
+Yes — with one honest caveat:
+
+- The "tricky" dependencies (the **chisel** binary and the **`redismodule.h`**
+  header) are already **vendored in the repo**, so the build **does not** download
+  anything from GitHub.
+- The **first `docker compose build`** still needs internet to pull the **base
+  images** (`php:8.2-apache`, `debian:12-slim`) and the `apt` packages.
+- Once built, **bringing the CTF up and playing it is 100% offline**.
+- To distribute/run with **no internet at all**, build once and export the images
+  with `docker save` (see [OFFLINE.md](OFFLINE.md)).
+
+---
+
+## Getting started
+
+1. Open **Docker Desktop** and wait for it to start.
+2. From the project root (`moveforward-ctf/`):
 
 ```bash
 docker compose build
@@ -90,46 +93,47 @@ docker compose build
 docker compose up -d
 ```
 
-3. Entre na máquina do atacante:
+3. Hop onto the attacker box:
 
 ```bash
 docker compose exec attacker bash
 ```
 
-A partir daí você só fala com o `web01`. O resto é com você. 🚩
+From there you can only talk to `web01`. The rest is up to you. 🚩
 
-O web também fica acessível do seu host em http://localhost:8080 (só o web01).
+The web app is also reachable from your host at http://localhost:8080 (web01 only).
 
 ---
 
-## Resetar (sem perder as máquinas)
+## Reset (without losing the machines)
 
-Para zerar **tudo que o atacante fez** (arquivos soltos, `chisel` rodando,
-módulo carregado no Redis, processos) e voltar ao estado de fábrica, **sem**
-perder as flags/vulns:
+To wipe **everything the attacker did** (dropped files, running `chisel`, the
+module loaded into Redis, extra processes) and go back to the factory state
+**without** losing the flags/vulns:
 
 ```bash
 ./reset.sh
 ```
 
-Para resetar **e** rebuildar as imagens do zero:
+To reset **and** rebuild the images from scratch:
 
 ```bash
 ./reset.sh --build
 ```
 
-> Depois de resetar, o pivot do atacante cai (o `chisel` morre junto) — é só
-> ressubir o túnel.
+> After a reset the attacker's pivot is gone (the `chisel` process dies with it) —
+> just bring the tunnel back up.
 
 ---
 
-## Solução (SPOILER)
+## Solution (SPOILER)
 
-A solução completa, passo a passo (RCE → double pivot → privescs → Redis RCE),
-está em **[WRITEUP.md](WRITEUP.md)**. Abra só se quiser os spoilers. 🙈
+The full, step-by-step solution (RCE → double pivot → privescs → Redis RCE) lives
+in **[WRITEUP.md](WRITEUP.md)**. Open it only if you want spoilers. 🙈
 
 ---
 
-## Créditos
+## Credits
 
-Feito por **louzeir0x**. Se curtir, deixa uma ⭐ no repo e manda ver no pivoting!
+Built by **louzeir0x**. If you enjoy it, drop a ⭐ on the repo and go have fun
+pivoting!

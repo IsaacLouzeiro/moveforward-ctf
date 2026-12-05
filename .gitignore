@@ -7,7 +7,7 @@ Thumbs.db
 .idea/
 *.swp
 
-# offline image bundles (gerados por docker save; não versionar - são grandes)
+# offline image bundles (produced by docker save; don't version them - they're large)
 *.tar
 *.tar.gz
 images/

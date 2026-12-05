@@ -4,14 +4,14 @@ networks:
   dmz:
     driver: bridge
   internal:
-    internal: true        # sem rota para a internet
+    internal: true        # no route to the internet
   restricted:
-    internal: true        # rede mais isolada: so app02 alcanca
+    internal: true        # most isolated net: only app02 can reach it
 
 services:
   # ---------------------------------------------------------------
-  # web01 - ponto de entrada. Unica porta exposta ao jogador: 8080.
-  # Enxerga a DMZ (onde o atacante entra) e a rede 'internal'.
+  # web01 - entry point. Only port exposed to the player: 8080.
+  # Sees the DMZ (where the attacker lands) and the 'internal' net.
   # ---------------------------------------------------------------
   web01:
     build: ./web01
@@ -27,9 +27,9 @@ services:
     restart: unless-stopped
 
   # ---------------------------------------------------------------
-  # app02 - pivot. Alcancavel so pela rede 'internal'.
-  # E a UNICA maquina que enxerga a rede 'restricted' (db03).
-  # SSH aberto; credenciais ficam largadas no web01.
+  # app02 - pivot. Reachable only on the 'internal' net.
+  # It is the ONLY machine that can see the 'restricted' net (db03).
+  # SSH is open; its credentials are left lying around on web01.
   # ---------------------------------------------------------------
   app02:
     build: ./app02
@@ -44,9 +44,9 @@ services:
     restart: unless-stopped
 
   # ---------------------------------------------------------------
-  # db03 - alvo final. So existe na rede 'restricted'.
-  # Redis roda como root APENAS em 127.0.0.1:6379 (loopback).
-  # Nao e alcancavel nem do atacante nem do web01.
+  # db03 - final target. Only exists on the 'restricted' net.
+  # Redis runs as root ONLY on 127.0.0.1:6379 (loopback).
+  # Not reachable from the attacker nor from web01.
   # ---------------------------------------------------------------
   db03:
     build: ./db03
@@ -59,9 +59,9 @@ services:
     restart: unless-stopped
 
   # ---------------------------------------------------------------
-  # attacker - caixa do jogador (Kali-like). So fica na DMZ.
-  # Entre com:  docker compose exec attacker bash
-  # A partir daqui so se enxerga o web01.
+  # attacker - the player's box (Kali-like). Lives only on the DMZ.
+  # Get in with:  docker compose exec attacker bash
+  # From here you can only see web01.
   # ---------------------------------------------------------------
   attacker:
     build: ./attacker
@@ -71,7 +71,7 @@ services:
     networks:
       dmz:
     cap_add:
-      - NET_ADMIN        # permite rotas/tun para ligolo/chisel
+      - NET_ADMIN        # allows routes/tun for ligolo/chisel
     tty: true
     stdin_open: true
     restart: unless-stopped

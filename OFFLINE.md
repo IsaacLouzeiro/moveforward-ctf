@@ -1,17 +1,17 @@
-# Rodando o MoveForward 100% offline
+# Running MoveForward fully offline
 
-As dependências externas (o binário **chisel** e o header **`redismodule.h`**)
-já estão **vendorizadas** no repositório, então o `docker compose build` **não
-baixa nada do GitHub**. Mesmo assim, o primeiro build precisa de internet para:
+The external dependencies (the **chisel** binary and the **`redismodule.h`**
+header) are already **vendored** in the repo, so `docker compose build` **does
+not download anything from GitHub**. Even so, the first build needs internet to:
 
-- puxar as **imagens base** (`php:8.2-apache`, `debian:12-slim`);
-- instalar os pacotes via **`apt`**.
+- pull the **base images** (`php:8.2-apache`, `debian:12-slim`);
+- install packages via **`apt`**.
 
-Depois de buildado, **subir e jogar é 100% offline**. Se você precisa levar o
-lab para uma máquina **sem internet nenhuma** (sala de aula, ambiente isolado),
-exporte as imagens já prontas e leve o tarball.
+Once built, **bringing it up and playing is 100% offline**. If you need to move
+the lab to a machine with **no internet at all** (a classroom, an air-gapped
+environment), export the already-built images and carry the tarball over.
 
-## 1. Em uma máquina COM internet — builde e exporte
+## 1. On a machine WITH internet — build and export
 
 ```bash
 docker compose build
@@ -26,14 +26,14 @@ docker save \
   -o moveforward-images.tar
 ```
 
-> Os nomes das imagens seguem o padrão `<nome-do-projeto>-<serviço>`, e o nome
-> do projeto é `moveforward` (definido em `docker-compose.yml`). Confira com
-> `docker compose images` se precisar.
+> Image names follow the `<project-name>-<service>` pattern, and the project name
+> is `moveforward` (set in `docker-compose.yml`). Check with
+> `docker compose images` if needed.
 
-Leve para a outra máquina **o tarball `moveforward-images.tar` + esta pasta do
-repositório** (para ter o `docker-compose.yml` e o `reset.sh`).
+Carry over to the other machine **the `moveforward-images.tar` tarball + this
+repo folder** (so you have the `docker-compose.yml` and `reset.sh`).
 
-## 2. Na máquina OFFLINE — importe e suba
+## 2. On the OFFLINE machine — load and bring up
 
 ```bash
 docker load -i moveforward-images.tar
@@ -43,19 +43,19 @@ docker load -i moveforward-images.tar
 docker compose up -d
 ```
 
-Como as imagens já existem localmente, o Compose **não tenta buildar nem baixar
-nada**. Entre no atacante e jogue normalmente:
+Since the images already exist locally, Compose **won't try to build or download
+anything**. Hop onto the attacker and play as usual:
 
 ```bash
 docker compose exec attacker bash
 ```
 
-## Dica
+## Tip
 
-Para um tarball menor, dá para comprimir:
+For a smaller tarball, compress it:
 
 ```bash
 docker save moveforward-web01 moveforward-app02 moveforward-db03 moveforward-attacker | gzip > moveforward-images.tar.gz
-# na máquina offline:
+# on the offline machine:
 gunzip -c moveforward-images.tar.gz | docker load
 ```
